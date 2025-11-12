@@ -52,6 +52,16 @@ func clientIP(r *http.Request) string {
 func LoginHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
+	// If header auth is enabled, this endpoint is disabled.
+	if cfg.Security.HeaderAuth.Enabled {
+		w.WriteHeader(http.StatusForbidden)
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": false,
+			"message": "Login via this route is disabled; header authentication is active.",
+		})
+		return
+	}
+
 	if r.Method != http.MethodPost {
 		json.NewEncoder(w).Encode(map[string]interface{}{
 			"success": false,
@@ -158,6 +168,16 @@ func CheckAuthHandler(w http.ResponseWriter, r *http.Request) {
 func LogoutHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
+	// If header auth is enabled, this endpoint is disabled.
+	if cfg.Security.HeaderAuth.Enabled {
+		w.WriteHeader(http.StatusForbidden)
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": false,
+			"message": "Logout via this route is disabled; header authentication is active.",
+		})
+		return
+	}
+
 	auth.ClearSession(w, r, cfg)
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(map[string]interface{}{
@@ -168,6 +188,12 @@ func LogoutHandler(w http.ResponseWriter, r *http.Request) {
 
 // LoginPageHandler renders the login page
 func LoginPageHandler(w http.ResponseWriter, r *http.Request) {
+	// If header auth is enabled, the login page is not used.
+	if cfg.Security.HeaderAuth.Enabled {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+
 	// If user is already logged in, redirect to home page
 	session := auth.GetSession(r)
 	if session != nil {

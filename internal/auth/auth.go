@@ -143,6 +143,17 @@ func ValidateCredentials(username, password string, cfg *config.Config) (bool, s
 	return false, ""
 }
 
+// GetUserByUsername finds a user by their username in the config
+func GetUserByUsername(username string, cfg *config.Config) *config.User {
+	for _, user := range cfg.Users {
+		if user.Username == username {
+			u := user
+			return &u
+		}
+	}
+	return nil
+}
+
 // CheckAuth verifies if the user is authenticated and returns their session
 func CheckAuth(r *http.Request) *Session {
 	return GetSession(r)
