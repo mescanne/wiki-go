@@ -72,6 +72,10 @@ type Config struct {
 			InitialBanSeconds int  `yaml:"initial_ban_seconds"`
 			MaxBanSeconds     int  `yaml:"max_ban_seconds"`
 		} `yaml:"login_ban"`
+		HeaderAuth struct {
+			Enabled       bool   `yaml:"enabled"`
+			UsernameHeader string `yaml:"username_header"`
+		} `yaml:"header_auth"`
 	} `yaml:"security"`
 }
 
@@ -108,6 +112,10 @@ func LoadConfig(path string) (*Config, error) {
 	config.Security.LoginBan.WindowSeconds = 180
 	config.Security.LoginBan.InitialBanSeconds = 60
 	config.Security.LoginBan.MaxBanSeconds = 86400 // 24h
+
+	// Header auth defaults
+	config.Security.HeaderAuth.Enabled = false
+	config.Security.HeaderAuth.UsernameHeader = "X-Forwarded-User"
 
 	// Read config file
 	data, err := os.ReadFile(path)
@@ -170,6 +178,8 @@ func LoadConfig(path string) (*Config, error) {
 				config.Security.LoginBan.WindowSeconds,
 				config.Security.LoginBan.InitialBanSeconds,
 				config.Security.LoginBan.MaxBanSeconds,
+				config.Security.HeaderAuth.Enabled,
+				config.Security.HeaderAuth.UsernameHeader,
 				usersStr.String(),
 			)
 
@@ -248,6 +258,11 @@ security:
         initial_ban_seconds: %d
         # Maximum ban duration in seconds (24 hours)
         max_ban_seconds: %d
+    header_auth:
+        # Enable authentication via a proxy header.
+        enabled: %t
+        # The header to check for the username.
+        username_header: "%s"
 users:
 %s`
 }
@@ -298,6 +313,8 @@ func SaveConfig(cfg *Config, w io.Writer) error {
 		cfg.Security.LoginBan.WindowSeconds,
 		cfg.Security.LoginBan.InitialBanSeconds,
 		cfg.Security.LoginBan.MaxBanSeconds,
+		cfg.Security.HeaderAuth.Enabled,
+		cfg.Security.HeaderAuth.UsernameHeader,
 		usersStr.String(),
 	)
 

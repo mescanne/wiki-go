@@ -99,6 +99,58 @@ func CSPMiddleware(next http.Handler) http.Handler {
 	})
 }
 
+// HeaderAuthMiddleware handles authentication via a proxy header
+func HeaderAuthMiddleware(cfg *config.Config) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if !cfg.Security.HeaderAuth.Enabled {
+				next.ServeHTTP(w, r)
+				return
+			}
+
+			headerUsername := r.Header.Get(cfg.Security.HeaderAuth.UsernameHeader)
+			session := auth.GetSession(r)
+
+			// If header is not present, any existing session should be cleared.
+			if headerUsername == "" {
+				if session != nil {
+					auth.ClearSession(w, r, cfg)
+				}
+				next.ServeHTTP(w, r)
+				return
+			}
+
+			// Header is present. Check if user exists.
+			user := auth.GetUserByUsername(headerUsername, cfg)
+			if user == nil {
+				// User from header is not valid. Clear any session.
+				if session != nil {
+					auth.ClearSession(w, r, cfg)
+				}
+				next.ServeHTTP(w, r)
+				return
+			}
+
+			// We have a valid user from the header.
+			// If session is for another user, it must be cleared.
+			// A new session will be created below.
+			if session != nil && session.Username != user.Username {
+				auth.ClearSession(w, r, cfg)
+			}
+
+			// Create/refresh session for the user from the header.
+			// This sets/refreshes the session cookie on each request.
+			err := auth.CreateSession(w, user.Username, user.Role, true, cfg) // true for keepLoggedIn
+			if err != nil {
+				http.Error(w, "Could not create session", http.StatusInternalServerError)
+				return
+			}
+
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
 /*
 // Example of how to implement nonce-based CSP (for future reference)
 func CSPMiddlewareWithNonce(next http.Handler) http.Handler {
@@ -424,6 +476,7 @@ func SetupRoutes(cfg *config.Config) {
 
 	// Apply middleware to all routes
 	handler := CSPMiddleware(mux)
+	handler = HeaderAuthMiddleware(cfg)(handler)
 
 	// Set the handler for the default ServeMux
 	http.Handle("/", handler)
